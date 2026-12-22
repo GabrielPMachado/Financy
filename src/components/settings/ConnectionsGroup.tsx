@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Bell, CheckCircle2, Smartphone, ChevronRight, Landmark, Loader2, LogIn, Orbit, PlugZap, UserRound, XCircle, type LucideIcon } from 'lucide-react';
+import { Bell, CheckCircle2, Smartphone, ChevronRight, Loader2, LogIn, Orbit, PlugZap, UserRound, XCircle, type LucideIcon } from 'lucide-react';
 import { orbitaStatus, testAccount, testOrbita, vistoHa, type OrbitaStatus } from '../../lib/connections';
-import { testGithubToken } from '../../lib/githubSync';
 import { askNotifPermission, lembretesOn, notifAvailable, notifPermission, setLembretes, testNotification, type NotifPerm } from '../../lib/notifications';
 import { connectOrbita, isIOS, openOrbita } from '../../lib/orbitaBridge';
 import firebaseConfig from '../../../firebase-applet-config.json';
@@ -23,9 +22,6 @@ type Result = { ok: boolean; msg: string };
 
 export interface ConnectionsProps {
   userEmail?: string | null;
-  hasGithubToken: boolean;
-  onSaveGithubToken: (token: string) => void;
-  onClearGithubToken: () => void;
   onLogout: () => void;
   getShortcutKey: () => string;
   /** cartões e dívidas: para reagendar os lembretes quando a permissão mudar */
@@ -47,7 +43,6 @@ export function useConnections(props: ConnectionsProps): Conn[] {
   const [orbita, setOrbita] = useState<OrbitaStatus | undefined>(undefined);
   const [perm, setPerm] = useState<NotifPerm>('unavailable');
   const [lembretes, setLemb] = useState(lembretesOn());
-  const [tokenDraft, setTokenDraft] = useState('');
   const [shortcut, setShortcut] = useState<'idle' | 'copied' | 'manual'>('idle');
   const [manualKey, setManualKey] = useState('');
 
@@ -105,47 +100,6 @@ export function useConnections(props: ConnectionsProps): Conn[] {
           },
         ]
       : []),
-    {
-      id: 'bancos',
-      name: 'Bancos (Open Finance)',
-      icon: Landmark,
-      color: 'text-amber-500',
-      status: props.hasGithubToken ? 'ok' : 'off',
-      detail: props.hasGithubToken ? 'Token do GitHub salvo · atualização dos bancos' : 'Falta o token do GitHub',
-      login: props.hasGithubToken ? { label: 'Trocar token', run: props.onClearGithubToken } : undefined,
-      test: props.hasGithubToken ? testGithubToken : undefined,
-      extra: props.hasGithubToken ? undefined : (
-        <form
-          className="space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (tokenDraft.trim()) {
-              props.onSaveGithubToken(tokenDraft.trim());
-              setTokenDraft('');
-            }
-          }}
-        >
-          <div className="flex gap-2">
-            <input
-              type="password"
-              autoComplete="off"
-              aria-label="Token do GitHub"
-              value={tokenDraft}
-              onChange={(e) => setTokenDraft(e.target.value)}
-              placeholder="github_pat_…"
-              className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-emerald-500"
-            />
-            <button type="submit" disabled={!tokenDraft.trim()} className={`${btnPrimary} flex-none px-4`}>
-              <LogIn className="w-4 h-4" />
-              Salvar
-            </button>
-          </div>
-          <p className="text-xs text-slate-400 dark:text-slate-500">
-            Token restrito ao repositório financy, só com a permissão Actions (leitura e escrita). Fica salvo apenas neste aparelho.
-          </p>
-        </form>
-      ),
-    },
     {
       id: 'atalho',
       name: 'Atalho do iPhone',

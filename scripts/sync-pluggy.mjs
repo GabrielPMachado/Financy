@@ -16,8 +16,7 @@
  * Segurança: o script nunca imprime segredos nem valores/descrições de
  * transações no log — só contagens. Os logs do GitHub Actions podem ser públicos.
  */
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 try {
   process.loadEnvFile('.env.local');
@@ -29,25 +28,10 @@ const PLUGGY_API = 'https://api.pluggy.ai';
 const DRY_RUN = process.argv.includes('--dry');
 const SYNC_FROM = /^\d{4}-\d{2}-\d{2}$/.test(process.env.SYNC_FROM || '') ? process.env.SYNC_FROM : '2026-10-01';
 
-/** Erro com código curto; o workflow o repassa ao app (uma mensagem diferente por causa). */
-class SyncError extends Error {
-  constructor(code, message) {
-    super(message);
-    this.code = code;
-  }
-}
-
-/** Grava o motivo da falha como saída da etapa do GitHub Actions (`reason`). */
-function reportReason(code) {
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `reason=${code}
-`);
-}
-
 function requireEnv(name) {
   const value = process.env[name];
   if (!value) {
     console.error(`Variável de ambiente ausente: ${name}`);
-    reportReason('sync-config');
     process.exit(1);
   }
   return value;
@@ -57,9 +41,9 @@ async function pluggy(path, apiKey, params = {}) {
   const url = new URL(path, PLUGGY_API);
   Object.entries(params).forEach(([k, v]) => v !== undefined && url.searchParams.set(k, String(v)));
   const res = await fetch(url, { headers: { 'X-API-KEY': apiKey, accept: 'application/json' } }).catch(() => {
-    throw new SyncError('pluggy-api', `Não foi possível falar com a Pluggy (${path}).`);
+    throw new Error(`Não foi possível falar com a Pluggy (${path}).`);
   });
-  if (!res.ok) throw new SyncError('pluggy-api', `Pluggy ${path} respondeu ${res.status}`);
+  if (!res.ok) throw new Error(`Pluggy ${path} respondeu ${res.status}`);
   return res.json();
 }
 
@@ -69,9 +53,9 @@ async function authenticate(clientId, clientSecret) {
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ clientId, clientSecret }),
   }).catch(() => {
-    throw new SyncError('pluggy-api', 'Não foi possível falar com a Pluggy (/auth).');
+    throw new Error('Não foi possível falar com a Pluggy (/auth).');
   });
-  if (!res.ok) throw new SyncError('pluggy-auth', `Autenticação na Pluggy falhou (${res.status}). Confira o Client ID/Secret.`);
+  if (!res.ok) throw new Error(`Autenticação na Pluggy falhou (${res.status}). Confira o Client ID/Secret.`);
   return (await res.json()).apiKey;
 }
 
@@ -433,11 +417,7 @@ async function main() {
     return;
   }
 
-  try {
-    await writeToFirestore(openings, outsideWindowIds, cards, transactions);
-  } catch (err) {
-    throw err instanceof SyncError ? err : new SyncError('firebase', err.message);
-  }
+  await writeToFirestore(openings, outsideWindowIds, cards, transactions);
 }
 
 async function writeToFirestore(openings, outsideWindowIds, cards, transactions) {
@@ -462,17 +442,6 @@ async function writeToFirestore(openings, outsideWindowIds, cards, transactions)
   if (markedTransfers > 0) console.log(`Marcado como transferência entre contas: ${markedTransfers} lançamento(s) antigo(s).`);
   console.log(`Gravado: ${createdExpenses} despesa(s), ${createdIncome} receita(s), ${createdCards} cartão(ões) novos.`);
   await writeQuickSummary(userRef);
-  writeNotifyData(createdExpenses, createdIncome);
-}
-
-/**
- * Deixa para a etapa "Avisar no celular" (scripts/notify-ntfy.mjs) quantos lançamentos
- * entraram. Fica na pasta temporária do runner: não vai para o log nem para o cache.
- */
-function writeNotifyData(despesas, receitas) {
-  if (!process.env.RUNNER_TEMP) return;
-  // Só contagens: valores e descrições não saem do GitHub (o ntfy.sh é um serviço externo).
-  writeFileSync(join(process.env.RUNNER_TEMP, 'sync-result.json'), JSON.stringify({ despesas, receitas }));
 }
 
 /**
@@ -501,6 +470,5 @@ async function writeQuickSummary(userRef) {
 
 main().catch((err) => {
   console.error('Falha na sincronização:', err.message);
-  reportReason(err instanceof SyncError ? err.code : 'sync-outro');
   process.exit(1);
 });
