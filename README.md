@@ -6,14 +6,12 @@
 
 [![CI](https://github.com/GabrielPMachado/Financy/actions/workflows/ci.yml/badge.svg)](https://github.com/GabrielPMachado/Financy/actions/workflows/ci.yml)
 [![Publicar site](https://github.com/GabrielPMachado/Financy/actions/workflows/deploy-web.yml/badge.svg)](https://github.com/GabrielPMachado/Financy/actions/workflows/deploy-web.yml)
-[![Build iOS](https://github.com/GabrielPMachado/Financy/actions/workflows/build-ios.yml/badge.svg)](https://github.com/GabrielPMachado/Financy/actions/workflows/build-ios.yml)
 
 ![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Firebase-DD2C00?style=flat-square&logo=firebase&logoColor=white)
-![Capacitor](https://img.shields.io/badge/Capacitor_8-119EFF?style=flat-square&logo=capacitor&logoColor=white)
 ![iOS](https://img.shields.io/badge/iPhone-000000?style=flat-square&logo=apple&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
 
@@ -47,7 +45,7 @@
 
 O Financy organiza receitas, despesas, cartões e investimentos num só lugar. A diferença para uma planilha é que os lançamentos dos bancos **chegam sozinhos**: o GitHub Actions busca de hora em hora as transações que o Meu Pluggy já tem (Open Finance) e grava no Firestore do usuário. O app tem login, sincroniza em tempo real entre aparelhos e funciona offline.
 
-Roda como PWA no navegador e como app nativo no iPhone (Capacitor), que carrega o site publicado e por isso nunca fica desatualizado.
+Roda no navegador e, no iPhone, como PWA na Tela de Início, sempre na versão publicada.
 
 ## Recursos
 
@@ -69,7 +67,6 @@ O projeto não tem servidor próprio. O front-end fala direto com o Firebase, e 
 flowchart LR
   subgraph Aparelhos
     PWA["PWA (React + Vite)<br/>financy-2d.web.app"]
-    IOS["App iOS (Capacitor)<br/>carrega o site publicado"]
     ORB["Órbita (iOS)"]
   end
 
@@ -82,10 +79,8 @@ flowchart LR
   subgraph GA["GitHub Actions"]
     SYNC["sync-pluggy.yml<br/>de hora em hora"]
     DEPLOY[deploy-web.yml]
-    BUILD["build-ios.yml<br/>.ipa sem assinatura"]
   end
 
-  IOS --> PWA
   PWA <-->|tempo real| FS
   PWA --> AUTH
   SYNC -->|API| PLUGGY["Pluggy<br/>(Open Finance)"]
@@ -110,9 +105,9 @@ flowchart LR
 | Interface | React 19, TypeScript, Tailwind CSS 4, Motion, Recharts, Lucide |
 | Build | Vite 6 (chunks separados para Firebase e gráficos) |
 | Dados e login | Firebase Authentication (e-mail/senha e Google) + Cloud Firestore |
-| iPhone | PWA com service worker + Capacitor 8 (app nativo) |
+| iPhone | PWA com service worker |
 | Open Finance | Pluggy / Meu Pluggy |
-| Automação | GitHub Actions (sync de hora em hora, deploy, build do .ipa, CI) |
+| Automação | GitHub Actions (sync de hora em hora, deploy, CI) |
 
 ## Estrutura de pastas
 
@@ -121,11 +116,9 @@ flowchart LR
 ├── .github/workflows/
 │   ├── ci.yml              # checagem de tipos + build em todo push e PR
 │   ├── deploy-web.yml      # publica no Firebase Hosting
-│   ├── build-ios.yml       # gera o .ipa (macOS) para o Sideloadly
 │   └── sync-pluggy.yml     # sincronização bancária de hora em hora
 ├── docs/                   # guia dos Atalhos do iPhone e a animação do README
 ├── public/                 # manifest, ícones e service worker do PWA
-├── resources/app-icons/    # ícones do app nativo (principal e alternativos)
 ├── scripts/
 │   ├── sync-pluggy.mjs        # Pluggy → Firestore
 │   └── revoke-shortcut-key.mjs
@@ -140,7 +133,6 @@ flowchart LR
 │       ├── orbitaBridge.ts   # integração com o Órbita
 │       └── appearance.ts     # cores e ícones compartilhados
 ├── firestore.rules         # cada usuário só acessa users/{uid}
-├── capacitor.config.ts
 └── vite.config.ts
 ```
 
@@ -188,19 +180,16 @@ Todas estão documentadas em [`.env.example`](.env.example). Nenhuma é obrigat�
 | --- | --- | --- |
 | [`ci.yml`](.github/workflows/ci.yml) | Todo push na `main` e todo pull request | `npm ci`, checagem de tipos e build de produção |
 | [`deploy-web.yml`](.github/workflows/deploy-web.yml) | Push na `main` que muda o app | Publica no Firebase Hosting |
-| [`build-ios.yml`](.github/workflows/build-ios.yml) | Mudança na parte nativa | Compila o .ipa num Mac do GitHub |
 | [`sync-pluggy.yml`](.github/workflows/sync-pluggy.yml) | De hora em hora e sob demanda | Sincronização bancária |
 
 ## Deploy
 
 - **Web (PWA):** automático a cada push na `main`, pelo `deploy-web.yml`, em **https://financy-2d.web.app**. No iPhone: Safari → Compartilhar → *Adicionar à Tela de Início*.
-- **iPhone (nativo):** rode **Build iOS** na aba Actions, baixe o artefato **Financy-ipa** e instale com o Sideloadly.
 - **Regras do Firestore:** `firebase deploy --only firestore:rules`.
 
 ## Decisões técnicas
 
 - **Sem back-end próprio.** Firebase cuida de login, dados e hospedagem, e o GitHub Actions faz o papel de "servidor agendado". Custo zero e nada para manter no ar.
-- **App nativo que carrega o site publicado.** O Capacitor aponta para `financy-2d.web.app` (`CAP_REMOTE=1`), então qualquer mudança no código web chega ao iPhone sem reinstalar o .ipa. Só plugins, ícones e esquemas de link pedem um build novo.
 - **Ids determinísticos no sync.** Cada transação vira `pluggy-<id>`: rodar o sync várias vezes nunca duplica nem sobrescreve uma edição feita no app.
 - **Integração com o Órbita pelo Firestore.** Os dois apps compartilham resumo, aparência e compras do Apple Pay por documentos em `users/{uid}`, sem uma API entre eles.
 - **Chunks manuais no Vite.** Firebase e Recharts ficam em arquivos separados, o que deixa o primeiro carregamento mais leve e melhora o cache entre versões.
@@ -256,18 +245,6 @@ No iPhone: abra o endereço no **Safari** → Compartilhar → **Adicionar à Te
 </details>
 
 <details>
-<summary><b>iPhone: app nativo com o Sideloadly</b></summary>
-
-Além do PWA, o Financy tem um app nativo para iPhone (Capacitor), instalado pelo **Sideloadly** no Windows:
-
-1. Na aba **Actions**, rode **Build iOS (.ipa para Sideloadly)** (roda sozinho quando muda a parte nativa).
-2. Baixe o artefato **Financy-ipa**, extraia o `Financy.ipa` e instale pelo Sideloadly com seu Apple ID.
-
-O app carrega o site publicado (`https://financy-2d.web.app`), então toda mudança no código web chega sozinha, sem reinstalar. Só a parte nativa (plugins, ícone, links) pede um .ipa novo. Com Apple ID gratuito o app vale 7 dias (reinstale; os dados ficam na nuvem).
-
-</details>
-
-<details>
 <summary><b>iPhone: "Tocar nas costas" e a ilha de resumo</b></summary>
 
 O Financy funciona no iPhone como PWA (sem Mac e sem App Store), com uma "ilha" de resumo no estilo da Dynamic Island que abre com o gesto de tocar nas costas do aparelho.
@@ -284,7 +261,7 @@ Limites do iOS: a ação **Abrir URLs** abre no Safari, não no app da Tela de I
 <details>
 <summary><b>Integração com o Órbita</b></summary>
 
-- **Links:** `financy://resumo` abre o resumo; `financy://novo?tipo=expense&valor=12.50&descricao=Padaria&categoria=Alimentação&data=2026-11-14` abre o lançamento já preenchido (no site, os mesmos parâmetros funcionam com `?action=quick-add`). O botão de órbita no topo abre o Órbita (`orbita://`).
+- **Links:** `?action=resumo` abre o resumo; `?action=quick-add&tipo=expense&valor=12.50&descricao=Padaria&categoria=Alimentação&data=2026-11-14` abre o lançamento já preenchido.
 - **Chave:** *Ajustes › Órbita › Copiar chave* e cole no Órbita (*Configurações › Financy*). O Órbita passa a mostrar o saldo do Financy (lido de `users/{uid}/resumo/atual`).
 - **Aparência compartilhada:** *Ajustes › Cor do app* tem as mesmas cores do Órbita (e as suas), a roda de intensidade (toque numa cor) e o estilo/cor dos ícones. Fica em `users/{uid}/aparencia/compartilhada`; quem mudou por último, aqui ou no Órbita, vale para os dois (dá para desligar em *Ajustes › Órbita*). Código em `src/lib/appearance.ts`.
 - **Compras do Apple Pay:** o Órbita grava cada compra com a categoria escolhida na hora em `users/{uid}/comprasApplePay`. Quando a mesma compra chega pelo Open Finance (mesmo valor, até 2 dias depois, horário mais próximo), o Financy aplica a categoria nela e apaga o aviso. Não cria lançamento, então nada é contado em dobro. Avisos sem par em 10 dias são descartados. Código em `src/lib/orbitaBridge.ts`.
@@ -309,7 +286,7 @@ Projeto pessoal de [Gabriel Pinto Machado](https://github.com/GabrielPMachado). 
 
 ### About
 
-Financy keeps income, expenses, credit cards and investments in one place. Bank transactions from **Nubank** and **Mercado Pago** arrive on their own: a scheduled GitHub Actions job pulls them through Open Finance (Pluggy) every hour and writes them to the user's Firestore. It has sign-in, real-time sync across devices and works offline. It runs as a PWA and as a native iPhone app (Capacitor) that loads the published site, so it is always up to date.
+Financy keeps income, expenses, credit cards and investments in one place. Bank transactions from **Nubank** and **Mercado Pago** arrive on their own: a scheduled GitHub Actions job pulls them through Open Finance (Pluggy) every hour and writes them to the user's Firestore. It has sign-in, real-time sync across devices and works offline. On the iPhone it runs as a PWA added to the Home Screen.
 
 ### Features
 
@@ -345,12 +322,11 @@ npm run dev                  # http://localhost:3000
 
 ### CI and deploy
 
-`ci.yml` type-checks and builds on every push and pull request. `deploy-web.yml` publishes to Firebase Hosting (https://financy-2d.web.app), `build-ios.yml` builds an unsigned .ipa on a GitHub macOS runner for Sideloadly, and `sync-pluggy.yml` runs the hourly bank sync.
+`ci.yml` type-checks and builds on every push and pull request. `deploy-web.yml` publishes to Firebase Hosting (https://financy-2d.web.app), and `sync-pluggy.yml` runs the hourly bank sync.
 
 ### Key decisions
 
 - **Serverless by design:** Firebase plus scheduled GitHub Actions, zero hosting cost.
-- **Native shell loading the live site:** web changes reach the iPhone without reinstalling.
 - **Idempotent sync:** deterministic ids, safe to run any number of times.
 - **Per-user Firestore rules:** each user can only read and write `users/{uid}`.
 

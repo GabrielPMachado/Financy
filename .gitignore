@@ -23,5 +23,3 @@ service-account*.json
 # Cache local do Firebase CLI
 .firebase/
 
-# gerado no CI (build-ios.yml)
-/ios

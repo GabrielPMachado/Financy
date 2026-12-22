@@ -1,23 +1,20 @@
 /**
  * Ponte com o Órbita (app de organização pessoal do iPhone).
  *
- *  - Links: financy://resumo e financy://novo?tipo=&valor=&descricao=&categoria=&data=
- *    (o Órbita abre o Financy assim; no site, os mesmos parâmetros vão em ?action=).
+ *  - Links: ?action=resumo e ?action=quick-add&tipo=&valor=&descricao=&categoria=&data=
+ *    (o Órbita abre o site do Financy assim).
  *  - orbita://...  abre o Órbita a partir do Financy.
  *  - users/{uid}/comprasApplePay/{id}: o Órbita registra cada compra do Apple Pay com a
  *    categoria escolhida na hora. Quando a mesma compra chega pelo Open Finance (Pluggy),
  *    o Financy aplica essa categoria nela e apaga o aviso. Não cria lançamento novo, então
  *    nada é contado em dobro.
  */
-import { Capacitor } from '@capacitor/core';
-import { App as CapApp } from '@capacitor/app';
 import { collection, doc, onSnapshot, writeBatch, type Unsubscribe } from 'firebase/firestore';
 import { db } from './firebase';
 
-export const isNativeApp = Capacitor.isNativePlatform();
 export const isIOS = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
-/** Abre o Órbita (no app nativo e no PWA do iPhone o iOS pergunta/abre direto). */
+/** Abre o Órbita (o iOS pergunta ou abre direto). */
 export function openOrbita(path: '' | 'financas' | 'foco' | 'checkin' = '') {
   window.location.href = `orbita://${path}`;
 }
@@ -37,19 +34,9 @@ export interface FinancyAction {
   data?: string;
 }
 
-/** Lê ?action=... (site/PWA) ou financy://acao?... (app nativo). */
-export function parseAction(input: string | URLSearchParams): FinancyAction | null {
-  let params: URLSearchParams;
-  let action: string | null;
-  if (typeof input === 'string') {
-    const m = input.match(/^financy:\/\/([^?#/]*)\/?(?:\?([^#]*))?/i);
-    if (!m) return null;
-    params = new URLSearchParams(m[2] ?? '');
-    action = params.get('action') ?? m[1];
-  } else {
-    params = input;
-    action = params.get('action');
-  }
+/** Lê ?action=... do endereço. */
+export function parseAction(params: URLSearchParams): FinancyAction | null {
+  let action = params.get('action');
   if (action === 'novo' || action === 'add') action = 'quick-add';
   if (action !== 'resumo' && action !== 'quick-add' && action !== 'conectar-orbita') return null;
   const tipo = params.get('tipo');
@@ -60,24 +47,6 @@ export function parseAction(input: string | URLSearchParams): FinancyAction | nu
     descricao: params.get('descricao') ?? undefined,
     categoria: params.get('categoria') ?? undefined,
     data: params.get('data') ?? undefined,
-  };
-}
-
-/** Links financy:// recebidos pelo app nativo (abertura a frio e com o app aberto). */
-export function listenDeepLinks(onAction: (a: FinancyAction) => void): () => void {
-  if (!isNativeApp) return () => {};
-  let removed = false;
-  const handle = (url?: string) => {
-    const a = url ? parseAction(url) : null;
-    if (a && !removed) onAction(a);
-  };
-  CapApp.getLaunchUrl()
-    .then((r) => handle(r?.url))
-    .catch(() => {});
-  const sub = CapApp.addListener('appUrlOpen', (e) => handle(e.url));
-  return () => {
-    removed = true;
-    sub.then((s) => s.remove()).catch(() => {});
   };
 }
 
