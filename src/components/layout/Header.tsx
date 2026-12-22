@@ -28,7 +28,7 @@ export interface HeaderProps {
   onRetrySave?: () => void;
   /** Qual número o cartão do topo destaca — cada aba mostra o que faz
    *  sentido pra ela, em vez do mesmo Saldo repetido em todo lugar:
-   *  'saldo' (Home), 'gasto' (Análise), 'pendente' (Contas), 'none' (Config,
+   *  'saldo' (Home), 'gasto' (Análise), 'pendente' (Freelancer), 'none' (Config,
    *  sem cartão). Default 'saldo'. */
   cardMode?: 'saldo' | 'gasto' | 'pendente' | 'none';
   /** Total de simulações pendentes de recebimento — só usado quando cardMode='pendente'. */

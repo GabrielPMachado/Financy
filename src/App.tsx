@@ -136,7 +136,7 @@ function addMonthsToDateStr(dateStr: string, monthsToAdd: number): string {
 
 const VIEW_TITLES: Record<string, { eyebrow: string; title: string }> = {
   analise: { eyebrow: 'Análise', title: 'Metas' },
-  contas: { eyebrow: 'Planejamento', title: 'Contas' },
+  contas: { eyebrow: 'Planejamento', title: 'Freelancer' },
   config: { eyebrow: 'Preferências', title: 'Ajustes' },
 };
 
@@ -953,7 +953,7 @@ export default function App() {
 
 
   // Total das simulações pendentes de recebimento (todas, não só do mês
-  // filtrado) — usado no cartão do topo da aba Contas.
+  // filtrado) — usado no cartão do topo da aba Freelancer.
   const totalPendingAmount = pendingSimulations.reduce((acc, sim) => acc + sim.amount, 0);
 
   // Saldo ACUMULADO: soma receitas/despesas de TODAS as transações até o fim do
@@ -1406,7 +1406,7 @@ export default function App() {
         <div className="flex items-center gap-1">
           {[
             { key: 'home' as const, label: 'Início', icon: Home },
-            { key: 'contas' as const, label: 'Contas', icon: Clock, badge: pendingSimulations.length },
+            { key: 'contas' as const, label: 'Freelancer', icon: Clock, badge: pendingSimulations.length },
             { key: 'analise' as const, label: 'Análise', icon: PieChart },
             { key: 'config' as const, label: 'Ajustes', icon: Settings },
           ].map((tab) => {
@@ -1424,7 +1424,7 @@ export default function App() {
                     scrollToTop();
                   }
                 }}
-                style={{ flexGrow: isActive ? 1.25 : 1, flexBasis: 0, transition: 'flex-grow 0.35s cubic-bezier(.22,1,.36,1)' }}
+                style={{ flexGrow: isActive ? 1.25 : 1, flexBasis: 'auto', transition: 'flex-grow 0.35s cubic-bezier(.22,1,.36,1)' }}
                 className="relative min-w-0 flex items-center justify-center gap-1 h-11 px-0.5 rounded-full text-[11px] font-semibold active:scale-95 transition-transform"
               >
                 <span
