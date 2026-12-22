@@ -45,7 +45,7 @@
 
 ## Sobre
 
-O Financy organiza receitas, despesas, cartões e investimentos num só lugar. A diferença para uma planilha é que os lançamentos dos bancos **chegam sozinhos**: um robô no GitHub Actions busca as transações via Open Finance (Pluggy) de hora em hora e grava no Firestore do usuário. O app tem login, sincroniza em tempo real entre aparelhos e funciona offline.
+O Financy organiza receitas, despesas, cartões e investimentos num só lugar. A diferença para uma planilha é que os lançamentos dos bancos **chegam sozinhos**: o GitHub Actions busca de hora em hora as transações que o Meu Pluggy já tem (Open Finance) e grava no Firestore do usuário. O app tem login, sincroniza em tempo real entre aparelhos e funciona offline.
 
 Roda como PWA no navegador e como app nativo no iPhone (Capacitor), que carrega o site publicado e por isso nunca fica desatualizado.
 
@@ -63,7 +63,7 @@ Roda como PWA no navegador e como app nativo no iPhone (Capacitor), que carrega 
 
 ## Arquitetura
 
-O projeto não tem servidor próprio. O front-end fala direto com o Firebase, e o trabalho pesado (buscar extratos, logar no Meu Pluggy) roda em workflows agendados do GitHub Actions.
+O projeto não tem servidor próprio. O front-end fala direto com o Firebase, e o trabalho pesado (buscar extratos) roda em workflows agendados do GitHub Actions.
 
 ```mermaid
 flowchart LR
@@ -88,9 +88,8 @@ flowchart LR
   IOS --> PWA
   PWA <-->|tempo real| FS
   PWA --> AUTH
-  PWA -->|"Sincronizar agora"<br/>workflow_dispatch| SYNC
   SYNC -->|API| PLUGGY["Pluggy<br/>(Open Finance)"]
-  SYNC -->|Playwright| MEU["meu.pluggy.ai"]
+  MEU["meu.pluggy.ai<br/>atualiza os bancos"] --> PLUGGY
   SYNC -->|Admin SDK| FS
   DEPLOY --> HOST
   HOST --> PWA
@@ -99,7 +98,7 @@ flowchart LR
 
 **Fluxo de uma transação bancária**
 
-1. O workflow `sync-pluggy.yml` abre o Meu Pluggy com Playwright e pede a atualização dos bancos (a API não permite isso para itens do Meu Pluggy).
+1. O Meu Pluggy atualiza os bancos por conta própria; o Financy não força essa atualização.
 2. `scripts/sync-pluggy.mjs` lê as transações na API da Pluggy e converte cada uma num lançamento com id fixo (`pluggy-<id>`).
 3. O lançamento é gravado em `users/{uid}` com o Admin SDK, sem sobrescrever o que já foi editado no app.
 4. O app recebe a mudança em tempo real pelo `onSnapshot` do Firestore.
@@ -112,7 +111,7 @@ flowchart LR
 | Build | Vite 6 (chunks separados para Firebase e gráficos) |
 | Dados e login | Firebase Authentication (e-mail/senha e Google) + Cloud Firestore |
 | iPhone | PWA com service worker + Capacitor 8 (app nativo) |
-| Open Finance | Pluggy / Meu Pluggy, Playwright, IMAP (login automático) |
+| Open Finance | Pluggy / Meu Pluggy |
 | Automação | GitHub Actions (sync de hora em hora, deploy, build do .ipa, CI) |
 
 ## Estrutura de pastas
@@ -129,8 +128,6 @@ flowchart LR
 ├── resources/app-icons/    # ícones do app nativo (principal e alternativos)
 ├── scripts/
 │   ├── sync-pluggy.mjs        # Pluggy → Firestore
-│   ├── meupluggy-refresh.mjs  # robô do Meu Pluggy (Playwright + IMAP)
-│   ├── notify-ntfy.mjs        # push com o resultado do sync
 │   └── revoke-shortcut-key.mjs
 ├── src/
 │   ├── App.tsx             # estado da aplicação e navegação entre telas
@@ -140,8 +137,6 @@ flowchart LR
 │   └── lib/                # regras de negócio e integrações
 │       ├── firebase.ts       # Auth + Firestore
 │       ├── transactions.ts   # parcelas, recorrência, faturas
-│       ├── githubSync.ts     # botão "Sincronizar agora"
-│       ├── syncErrors.ts     # mensagens de erro do sync
 │       ├── orbitaBridge.ts   # integração com o Órbita
 │       └── appearance.ts     # cores e ícones compartilhados
 ├── firestore.rules         # cada usuário só acessa users/{uid}
@@ -175,8 +170,6 @@ Todas estão documentadas em [`.env.example`](.env.example). Nenhuma é obrigat�
 | --- | --- |
 | `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS` | Sincronização bancária |
 | `FIREBASE_SERVICE_ACCOUNT`, `SYNC_USER_EMAIL` | Onde o sync grava os lançamentos |
-| `VITE_GITHUB_SYNC_TOKEN` | Botão "Sincronizar agora" (prefira colar o token nos Ajustes) |
-| `MEUPLUGGY_EMAIL`, `GMAIL_APP_PASSWORD` | Login automático do robô no Meu Pluggy |
 
 ### Scripts
 
@@ -188,7 +181,6 @@ Todas estão documentadas em [`.env.example`](.env.example). Nenhuma é obrigat�
 | `npm run preview` | Serve o build localmente |
 | `npm run sync:pluggy:dry` | Testa a leitura da Pluggy sem gravar nada |
 | `npm run sync:pluggy` | Sincroniza os bancos com o Firestore |
-| `npm run meupluggy:refresh` | Pede a atualização dos bancos no Meu Pluggy |
 
 ## Qualidade e CI
 
@@ -210,8 +202,6 @@ Todas estão documentadas em [`.env.example`](.env.example). Nenhuma é obrigat�
 - **Sem back-end próprio.** Firebase cuida de login, dados e hospedagem, e o GitHub Actions faz o papel de "servidor agendado". Custo zero e nada para manter no ar.
 - **App nativo que carrega o site publicado.** O Capacitor aponta para `financy-2d.web.app` (`CAP_REMOTE=1`), então qualquer mudança no código web chega ao iPhone sem reinstalar o .ipa. Só plugins, ícones e esquemas de link pedem um build novo.
 - **Ids determinísticos no sync.** Cada transação vira `pluggy-<id>`: rodar o sync várias vezes nunca duplica nem sobrescreve uma edição feita no app.
-- **Robô em vez de API para o Meu Pluggy.** A API da Pluggy não atualiza itens do Meu Pluggy, então o workflow usa Playwright, guarda a sessão no cache do Actions e refaz o login pelo link que chega no Gmail (IMAP).
-- **Erros com código.** Cada etapa do workflow falha com um código (`Falha [codigo]`) que o app traduz em uma mensagem clara (`src/lib/syncErrors.ts`).
 - **Integração com o Órbita pelo Firestore.** Os dois apps compartilham resumo, aparência e compras do Apple Pay por documentos em `users/{uid}`, sem uma API entre eles.
 - **Chunks manuais no Vite.** Firebase e Recharts ficam em arquivos separados, o que deixa o primeiro carregamento mais leve e melhora o cache entre versões.
 
@@ -247,27 +237,10 @@ O workflow `.github/workflows/sync-pluggy.yml` roda de hora em hora (minuto 7) e
 | `PLUGGY_ITEM_IDS` | IDs dos itens separados por vírgula |
 | `FIREBASE_SERVICE_ACCOUNT` | JSON completo da conta de serviço do Firebase |
 | `SYNC_USER_EMAIL` | E-mail da conta do Financy que recebe os dados |
-| `MEUPLUGGY_EMAIL` | E-mail da conta do Meu Pluggy (um Gmail), para o robô entrar sozinho |
-| `GMAIL_APP_PASSWORD` | [Senha de app](https://myaccount.google.com/apppasswords) desse Gmail: o robô pede o e-mail de acesso do Meu Pluggy e lê o código/link |
-| `MEUPLUGGY_PASSWORD` | Opcional: em vez da senha de app, para contas com senha |
-| `NTFY_TOPIC` | Opcional: tópico do app [ntfy](https://ntfy.sh) que recebe um push ao fim de cada sync manual (banco atualizado e quantos lançamentos entraram, ou o motivo da falha; nunca valores). Use um nome difícil de adivinhar |
 
-#### Atualização automática no Meu Pluggy
+#### Atualização dos bancos
 
-A API da Pluggy não deixa atualizar itens do MeuPluggy, então o workflow abre o site (Playwright, em nuvem) e clica em **Atualizar** antes de sincronizar: Mercado Pago e Nubank, de hora em hora.
-
-O robô guarda a sessão do Meu Pluggy no **cache do Actions** e a renova a cada execução. Quando ela expira (o Meu Pluggy desloga a cada ~1 dia e meio), ele **entra sozinho**: pede o e-mail de acesso do Meu Pluggy e abre o link que chega no Gmail (lido por IMAP com a senha de app em `GMAIL_APP_PASSWORD`). Não precisa do PC.
-
-Se o clique falhar, a sincronização segue com os dados que a Pluggy já tem.
-
-#### Velocidade e horário
-
-- **No app** (Ajustes > Bancos): *Buscar agora* (~30 s, sem pedir atualização ao Meu Pluggy), *Atualizar Mercado Pago*, *Atualizar Nubank* ou os dois. O botão de atualizar do topo atualiza os dois bancos.
-- **Pelo iPhone:** o Atalho dispara o workflow pela API do GitHub; com o secret `NTFY_TOPIC`, o resultado chega como push no app ntfy.
-
-#### Mensagens de erro
-
-O app mostra uma mensagem diferente para cada causa (token inválido, sem permissão, workflow desatualizado, sem internet, sessão do Meu Pluggy expirada, Meu Pluggy fora do ar, Pluggy recusou o Client ID/Secret, falha ao gravar no Firestore…). Elas vêm das etapas `Falha [codigo]` do workflow, traduzidas em `src/lib/syncErrors.ts`.
+Quem atualiza os bancos é o próprio [Meu Pluggy](https://meu.pluggy.ai). O Financy só importa o que já está lá, então um lançamento aparece na primeira sincronização depois dessa atualização. Se algo falhar, o motivo fica no log da execução em **Actions**.
 
 </details>
 
@@ -279,7 +252,6 @@ O workflow `.github/workflows/deploy-web.yml` publica o app em **https://financy
 No iPhone: abra o endereço no **Safari** → Compartilhar → **Adicionar à Tela de Início**. Abre em tela cheia, com ícone, e se atualiza sozinho a cada publicação.
 
 - Login com Google no app instalado: adicione `https://financy-2d.web.app/__/auth/handler` em *URIs de redirecionamento autorizados* do cliente OAuth "Web client (auto created by Google Service)" (Google Cloud → APIs e serviços → Credenciais). E-mail e senha funcionam sem isso.
-- O site é público, então o build não embute o token do GitHub: cole-o em Ajustes > Bancos para usar *Sincronizar agora*.
 
 </details>
 
@@ -323,7 +295,6 @@ Limites do iOS: a ação **Abrir URLs** abre no Safari, não no app da Tela de I
 
 - As regras do Firestore (`firestore.rules`) só permitem que cada usuário autenticado leia e escreva os próprios dados em `users/{uid}`. Publique-as com `firebase deploy --only firestore:rules` ou pelo console.
 - Os segredos ficam só nos Secrets do GitHub, e o script de sync nunca imprime valores nem descrições de transações no log, apenas contagens.
-- O site é público, então o build não embute o token do GitHub.
 
 ## Licença
 
@@ -352,7 +323,7 @@ Financy keeps income, expenses, credit cards and investments in one place. Bank 
 
 ### Architecture
 
-There is no custom back end. The React front end talks to Firebase (Auth + Firestore + Hosting) directly, and GitHub Actions acts as a scheduled server: it asks Meu Pluggy to refresh the banks (Playwright), reads the transactions from the Pluggy API and writes them with the Admin SDK using deterministic ids (`pluggy-<id>`), so repeated runs never duplicate or overwrite edits. See the [diagram above](#arquitetura).
+There is no custom back end. The React front end talks to Firebase (Auth + Firestore + Hosting) directly, and GitHub Actions acts as a scheduled server: it reads from the Pluggy API the transactions Meu Pluggy already has (Meu Pluggy refreshes the banks on its own) and writes them with the Admin SDK using deterministic ids (`pluggy-<id>`), so repeated runs never duplicate or overwrite edits. See the [diagram above](#arquitetura).
 
 ### Getting started
 

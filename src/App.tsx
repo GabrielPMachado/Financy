@@ -40,7 +40,6 @@ import { PlanningEdgePanel, PlannedDebt, PlannedInvestment } from './components/
 import Login from './components/auth/Login';
 import { subscribeUserData, saveUserDataToCloud, subscribeAuthState, logout, migrateLegacyDataIfNeeded } from './lib/firebase';
 import { useThemePreference } from './lib/theme';
-import { useBankSync, setGithubToken, type SyncOptions } from './lib/githubSync';
 import { currentTimeHHMM, compareNewestFirst } from './lib/transactions';
 import { type User } from 'firebase/auth';
 
@@ -1078,7 +1077,6 @@ export default function App() {
   // verdade, não só um scroll/atalho.
   const [activeView, setActiveView] = useState<'home' | 'analise' | 'contas' | 'config'>('home');
   const [showAllTransactions, setShowAllTransactions] = useState(false);
-  const bankSync = useBankSync();
   // Pendência freelance para a qual o usuário está escolhendo o Pix recebido.
   const [linkingPending, setLinkingPending] = useState<PendingSimulation | null>(null);
 
@@ -1121,12 +1119,6 @@ export default function App() {
     // roda só na abertura: a ação vem do endereço e é removida dele
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Sem token configurado, leva direto aos Ajustes (onde ele é colado).
-  const handleSyncNow = (options?: SyncOptions) => {
-    if (!bankSync.hasToken) setActiveView('config');
-    void bankSync.start(options);
-  };
 
   // Preferência de tema (claro/escuro/sistema) — ver src/lib/theme.ts
   const [themePreference, setThemePreference] = useThemePreference();
@@ -1179,8 +1171,6 @@ export default function App() {
           title={VIEW_TITLES[activeView]?.title}
           onSeeDetails={activeView === 'home' ? () => setActiveView('analise') : undefined}
           onOpenOrbita={isIOS ? () => openOrbita() : undefined}
-          syncStatus={bankSync.state.status}
-          syncMessage={bankSync.state.message}
         />
 
         {/* HOME: últimas transações (histórico completo em "Ver todas") */}
@@ -1363,17 +1353,6 @@ export default function App() {
             }}
             onLogout={handleLogout}
             onRemindersChanged={() => setRemindersSignal(Date.now())}
-            bankSync={bankSync.state}
-            hasGithubToken={bankSync.hasToken}
-            onSyncNow={handleSyncNow}
-            onSaveGithubToken={(token) => {
-              setGithubToken(token);
-              bankSync.refreshTokenFlag();
-            }}
-            onClearGithubToken={() => {
-              setGithubToken('');
-              bankSync.refreshTokenFlag();
-            }}
             getShortcutKey={() => authUser.refreshToken}
           />
         )}

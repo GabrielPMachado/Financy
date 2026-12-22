@@ -3,6 +3,12 @@
 Todas as mudanças relevantes do Financy ficam registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão é a mesma do `package.json`.
 
+## [2.3.0] - 2026-12-22
+
+### Removido
+- Atualização forçada dos bancos: quem atualiza agora é só o Meu Pluggy. Saem o robô (Playwright e Gmail), o botão do cabeçalho, a tela "Atualizar bancos", o token do GitHub nos Ajustes e o aviso pelo ntfy.
+- A importação automática de hora em hora continua.
+
 ## [2.2.0] - 2026-11-20
 
 ### Mudado

@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Database, KeyRound, Landmark, LogOut, Palette, RefreshCw, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Database, KeyRound, LogOut, Palette, type LucideIcon } from 'lucide-react';
 import type { ThemePreference } from '../../lib/theme';
-import type { BankSyncState, SyncOptions } from '../../lib/githubSync';
 import { isIOS } from '../../lib/orbitaBridge';
 import { updateLook, useLook } from '../../lib/appearance';
 import AppearanceGroup from './AppearanceGroup';
@@ -23,18 +22,13 @@ interface SettingsViewProps {
   onExportCSV: () => void;
   onImportFile: (file: File) => void;
   onLogout: () => void;
-  bankSync: BankSyncState;
-  hasGithubToken: boolean;
-  onSyncNow: (options: SyncOptions) => void;
-  onSaveGithubToken: (token: string) => void;
-  onClearGithubToken: () => void;
   /** Chave de acesso do Atalho do iPhone (token de atualização da sessão atual). */
   getShortcutKey: () => string;
   /** a permissão ou a preferência de lembretes mudou: reagendar */
   onRemindersChanged?: () => void;
 }
 
-type Page = 'main' | 'conexoes' | 'aparencia' | 'bancos' | 'dados';
+type Page = 'main' | 'conexoes' | 'aparencia' | 'dados';
 
 const THEME_OPTIONS: { key: ThemePreference; label: string }[] = [
   { key: 'light', label: 'Claro' },
@@ -98,13 +92,6 @@ function Switch({ on, label, hint, onToggle }: { on: boolean; label: string; hin
   );
 }
 
-const SYNC_ACTIONS: { label: string; hint: string; options: SyncOptions }[] = [
-  { label: 'Buscar agora (rápido)', hint: '~30 s', options: { refresh: false, bank: 'todos' } },
-  { label: 'Atualizar Mercado Pago', hint: '1–2 min', options: { refresh: true, bank: 'Mercado Pago' } },
-  { label: 'Atualizar Nubank', hint: '1–3 min', options: { refresh: true, bank: 'Nubank' } },
-  { label: 'Atualizar os dois bancos', hint: '2–4 min', options: { refresh: true, bank: 'todos' } },
-];
-
 function SubPage({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   return (
     <div className="space-y-6">
@@ -125,7 +112,6 @@ export default function SettingsView(props: SettingsViewProps) {
   const look = useLook();
   const conns = useConnections(props);
   const initial = (props.userName || props.userEmail || '?').charAt(0).toUpperCase();
-  const busy = props.bankSync.status === 'starting' || props.bankSync.status === 'running';
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -173,45 +159,6 @@ export default function SettingsView(props: SettingsViewProps) {
         )}
       </SubPage>
     );
-  } else if (page === 'bancos') {
-    const statusColor =
-      props.bankSync.status === 'error'
-        ? 'text-rose-600 dark:text-rose-400'
-        : props.bankSync.status === 'done'
-          ? 'text-emerald-600 dark:text-emerald-400'
-          : 'text-slate-400 dark:text-slate-500';
-    content = (
-      <SubPage title="Atualizar bancos" onBack={back}>
-        <Group footer="Os bancos atualizam sozinhos. Use isto só se quiser forçar agora.">
-          {SYNC_ACTIONS.map((action) => (
-            <button
-              key={action.label}
-              type="button"
-              onClick={() => props.onSyncNow(action.options)}
-              disabled={busy || !props.hasGithubToken}
-              className={`${rowClass} disabled:opacity-60`}
-            >
-              <span>{action.label}</span>
-              <span className="flex items-center gap-2 text-sm text-slate-400 dark:text-slate-500">
-                {action.hint}
-                <RefreshCw className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
-              </span>
-            </button>
-          ))}
-          {props.bankSync.message && (
-            <p role="status" className={`px-4 py-2.5 text-xs ${statusColor}`}>
-              {props.bankSync.message}
-            </p>
-          )}
-          {!props.hasGithubToken && (
-            <button type="button" onClick={() => setPage('conexoes')} className={rowClass}>
-              <span className="text-sm text-amber-600 dark:text-amber-400">Falta o token do GitHub: salve em Contas e conexões › Bancos</span>
-              <ChevronRight className="flex-none w-4 h-4 text-amber-600 dark:text-amber-400" />
-            </button>
-          )}
-        </Group>
-      </SubPage>
-    );
   } else if (page === 'dados') {
     content = (
       <SubPage title="Seus dados" onBack={back}>
@@ -251,7 +198,7 @@ export default function SettingsView(props: SettingsViewProps) {
             icon={KeyRound}
             tone={warn.length ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}
             label="Logins e conexões"
-            hint={warn.length ? `${warn.map((c) => c.name).join(', ')} precisa${warn.length > 1 ? 'm' : ''} de atenção` : `${ok} de ${conns.length} conectados · conta, Órbita, bancos…`}
+            hint={warn.length ? `${warn.map((c) => c.name).join(', ')} precisa${warn.length > 1 ? 'm' : ''} de atenção` : `${ok} de ${conns.length} conectados · conta, Órbita, atalho…`}
             badge={
               warn.length ? (
                 <span className="flex-none min-w-[22px] h-[22px] px-1.5 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center">{warn.length}</span>
@@ -275,13 +222,6 @@ export default function SettingsView(props: SettingsViewProps) {
             label="Aparência"
             hint="Tema, cor, ícones e ícone do app"
             onClick={() => setPage('aparencia')}
-          />
-          <NavRow
-            icon={Landmark}
-            tone="bg-amber-500/15 text-amber-600 dark:text-amber-400"
-            label="Atualizar bancos"
-            hint={busy ? 'Atualizando…' : 'Forçar a busca no Nubank e no Mercado Pago'}
-            onClick={() => setPage('bancos')}
           />
           <NavRow
             icon={Database}
