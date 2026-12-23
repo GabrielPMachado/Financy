@@ -23,10 +23,6 @@ export interface Look {
   cores: string[];
   /** seguir o que vier do Órbita */
   sincronizar: boolean;
-  /** ícone do app (só neste app, não vai para o Órbita) */
-  iconeApp: 'grafite' | 'cor' | 'claro' | 'contorno' | 'mono';
-  corIcone: import('./appIcon').IconColor;
-  iconeSegue: boolean;
   atualizadoEm: string;
 }
 
@@ -51,9 +47,6 @@ const DEFAULT: Look = {
   tomIcones: 'colorido',
   cores: [],
   sincronizar: true,
-  iconeApp: 'grafite',
-  corIcone: 'Verde',
-  iconeSegue: true,
   atualizadoEm: new Date(0).toISOString(),
 };
 
@@ -114,14 +107,7 @@ function paint(l: Look) {
 }
 
 function commit(next: Look, fromRemote = false) {
-  const prev = look;
   look = next;
-  // ícone do app acompanha a cor (escolhida aqui ou vinda do Órbita)
-  if (next.iconeSegue && (next.cor !== prev.cor || next.iconeApp !== prev.iconeApp || next.iconeSegue !== prev.iconeSegue)) {
-    import('./appIcon').then((m) => m.setAppIcon(next.iconeApp, m.nearestIconColor(next.cor))).catch(() => {});
-  } else if (!next.iconeSegue && (next.corIcone !== prev.corIcone || next.iconeApp !== prev.iconeApp || next.iconeSegue !== prev.iconeSegue)) {
-    import('./appIcon').then((m) => m.setAppIcon(next.iconeApp, next.corIcone)).catch(() => {});
-  }
   try {
     localStorage.setItem(KEY, JSON.stringify(look));
   } catch {
@@ -130,7 +116,8 @@ function commit(next: Look, fromRemote = false) {
   paint(look);
   listeners.forEach((f) => f());
   if (!fromRemote && uidForSync) {
-    const { sincronizar: _s, iconeApp: _i, corIcone: _c, iconeSegue: _g, ...shared } = look;
+    // iconeApp/corIcone/iconeSegue: podem sobrar no aparelho de quem usava o app nativo
+    const { sincronizar: _s, iconeApp: _i, corIcone: _c, iconeSegue: _g, ...shared } = look as Look & Record<string, unknown>;
     setDoc(doc(db, 'users', uidForSync, 'aparencia', 'compartilhada'), { ...shared, origem: 'financy' }, { merge: true }).catch((err) =>
       console.error('Erro ao salvar a aparência:', err),
     );
@@ -140,14 +127,6 @@ function commit(next: Look, fromRemote = false) {
 /** Aplica o que está salvo no aparelho (chamar antes do primeiro render). */
 export function initAppearance() {
   paint(look);
-  // ícone seguindo a cor: aplica ao abrir e sempre que o app volta para a frente
-  // (o iOS só troca o ícone com o app em primeiro plano)
-  const follow = () => {
-    if (document.visibilityState !== 'visible' || !look.iconeSegue) return;
-    import('./appIcon').then((m) => m.syncFollowIcon(look.iconeApp, look.cor)).catch(() => {});
-  };
-  setTimeout(follow, 1500);
-  document.addEventListener('visibilitychange', () => setTimeout(follow, 800));
 }
 
 export function updateLook(patch: Partial<Omit<Look, 'atualizadoEm'>>) {

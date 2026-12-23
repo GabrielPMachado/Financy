@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { PieChart, Calculator, Clock, Home, Settings, ChevronRight, Link2 } from 'lucide-react';
+import { Calculator, Clock, ChevronRight, Link2 } from 'lucide-react';
 import CategoryModal, { CategoryData } from './components/categories/CategoryModal';
 import SimulacaoGanhosModal from './components/simulations/SimulacaoGanhosModal';
 import PendingSimulationsSidebar, { PendingSimulation, DailyBreakdownItem } from './components/simulations/PendingSimulationsSidebar';
@@ -17,7 +17,6 @@ import { subscribeSharedLook } from './lib/appearance';
 import {
   clearApplePayHints,
   isIOS,
-  listenDeepLinks,
   matchHints,
   matchProvisional,
   connectOrbita,
@@ -35,9 +34,9 @@ import AnalysisView from './components/dashboard/AnalysisView';
 import SettingsView from './components/settings/SettingsView';
 import LinkPixModal from './components/simulations/LinkPixModal';
 import { CreditCardEdgePanel, CardConfig } from './components/cards/CreditCardEdgePanel';
-import { scheduleBillReminders } from './lib/notifications';
 import { PlanningEdgePanel, PlannedDebt, PlannedInvestment } from './components/planning/PlanningEdgePanel';
 import Login from './components/auth/Login';
+import BottomNav from './components/layout/BottomNav';
 import { subscribeUserData, saveUserDataToCloud, subscribeAuthState, logout, migrateLegacyDataIfNeeded } from './lib/firebase';
 import { useThemePreference } from './lib/theme';
 import { currentTimeHHMM, compareNewestFirst } from './lib/transactions';
@@ -439,15 +438,6 @@ export default function App() {
       console.error('Erro ao salvar no LocalStorage:', e);
     }
   }, [transactions, categories, pendingSimulations, cards, plannedDebts, plannedInvestments]);
-
-  // lembretes de vencimento (só no app do iPhone): reagenda quando cartões ou dívidas mudam
-  const [remindersSignal, setRemindersSignal] = useState(0);
-  useEffect(() => {
-    const t = setTimeout(() => {
-      scheduleBillReminders(cards, plannedDebts).catch(() => {});
-    }, 2000);
-    return () => clearTimeout(t);
-  }, [cards, plannedDebts, remindersSignal]);
 
   const performSave = useCallback(() => {
     if (!authUser) {
@@ -1085,7 +1075,7 @@ export default function App() {
   const [glanceOpen, setGlanceOpen] = useState<boolean>(
     () => new URLSearchParams(window.location.search).get('action') === 'resumo'
   );
-  // Mesmas ações chegam do Órbita pelo app nativo (financy://resumo, financy://novo?...).
+  // O Órbita abre o site com ?action=resumo, quick-add ou conectar-orbita.
   const runAction = (a: FinancyAction) => {
     if (a.action === 'conectar-orbita') {
       // o Órbita pediu a conexão: devolve a chave direto para ele
@@ -1104,8 +1094,6 @@ export default function App() {
       connectOrbita(authUser.refreshToken);
     }
   }, [authUser]);
-  const runActionRef = useRef(runAction);
-  runActionRef.current = runAction;
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const a = parseAction(params);
@@ -1115,7 +1103,6 @@ export default function App() {
       const query = params.toString();
       window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
     }
-    return listenDeepLinks((a) => runActionRef.current(a));
     // roda só na abertura: a ação vem do endereço e é removida dele
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1352,7 +1339,6 @@ export default function App() {
               reader.readAsText(file);
             }}
             onLogout={handleLogout}
-            onRemindersChanged={() => setRemindersSignal(Date.now())}
             getShortcutKey={() => authUser.refreshToken}
           />
         )}
@@ -1397,60 +1383,17 @@ export default function App() {
 
       {/* Barra de navegação inferior — cada aba agora troca a seção exibida
           em <main> (activeView), em vez de só abrir modal/rolar a página. */}
-      <nav
-        aria-label="Navegação principal"
-        className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-4 z-40 max-w-md mx-auto rounded-full glass p-1.5"
-      >
-        {/* mesmo desenho do menu do Órbita: pílula única, ícone e nome lado a lado,
-            a aba ativa cresce numa pílula mais clara e o ícone dá um pulinho */}
-        <div className="flex items-center gap-1">
-          {[
-            { key: 'home' as const, label: 'Início', icon: Home },
-            { key: 'contas' as const, label: 'Freelancer', icon: Clock, badge: pendingSimulations.length },
-            { key: 'analise' as const, label: 'Análise', icon: PieChart },
-            { key: 'config' as const, label: 'Ajustes', icon: Settings },
-          ].map((tab) => {
-            const TabIcon = tab.icon;
-            const isActive = activeView === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                aria-current={isActive ? 'page' : undefined}
-                onClick={() => {
-                  setActiveView(tab.key);
-                  if (tab.key === 'home') {
-                    setShowAllTransactions(false);
-                    scrollToTop();
-                  }
-                }}
-                style={{ flexGrow: isActive ? 1.25 : 1, flexBasis: 'auto', transition: 'flex-grow 0.35s cubic-bezier(.22,1,.36,1)' }}
-                className="relative min-w-0 flex items-center justify-center gap-1 h-11 px-0.5 rounded-full text-[11px] font-semibold active:scale-95 transition-transform"
-              >
-                <span
-                  aria-hidden
-                  className={`absolute inset-0 rounded-full transition-all duration-300 ${
-                    isActive
-                      ? 'opacity-100 scale-100 bg-slate-900/[0.06] dark:bg-white/[0.12] border border-slate-900/10 dark:border-white/[0.14] dark:border-t-white/[0.22]'
-                      : 'opacity-0 scale-90 border border-transparent'
-                  }`}
-                />
-                <TabIcon
-                  key={isActive ? `${tab.key}-on` : tab.key}
-                  className={`relative w-[18px] h-[18px] shrink-0 ${isActive ? 'text-slate-900 dark:text-white tab-bounce' : 'text-slate-500 dark:text-slate-400'}`}
-                  strokeWidth={isActive ? 2.3 : 2}
-                />
-                <span className={`relative truncate ${isActive ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`}>{tab.label}</span>
-                {!!tab.badge && !isActive && (
-                  <span className="absolute top-1 right-2 bg-amber-500 text-white font-bold text-[9px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center">
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      <BottomNav
+        active={activeView}
+        pendingCount={pendingSimulations.length}
+        onSelect={(view) => {
+          setActiveView(view);
+          if (view === 'home') {
+            setShowAllTransactions(false);
+            scrollToTop();
+          }
+        }}
+      />
 
       {/* Sidebar de Ganhos Pendentes */}
       <PendingSimulationsSidebar

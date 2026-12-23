@@ -3,6 +3,21 @@
 Todas as mudanças relevantes do Financy ficam registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). A versão é a mesma do `package.json`.
 
+## [3.0.0] - 2026-12-22
+
+O Financy volta a ser só um app web (PWA).
+
+### Removido
+- App nativo para iPhone (Capacitor) e o workflow que gerava o .ipa.
+- Lembretes de vencimento, troca do ícone do app e links `financy://`, que só existiam no app nativo. O Órbita passa a abrir o site.
+
+### Mudado
+- A aba "Contas" agora se chama "Freelancer".
+- O destaque da aba ativa desliza de uma aba para a outra no menu.
+
+### Segurança
+- Dependências atualizadas; a saída do Capacitor remove a cadeia vulnerável que restava.
+
 ## [2.3.0] - 2026-12-22
 
 ### Removido

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Bell, CheckCircle2, Smartphone, ChevronRight, Loader2, LogIn, Orbit, PlugZap, UserRound, XCircle, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, Smartphone, ChevronRight, Loader2, LogIn, Orbit, PlugZap, UserRound, XCircle, type LucideIcon } from 'lucide-react';
 import { orbitaStatus, testAccount, testOrbita, vistoHa, type OrbitaStatus } from '../../lib/connections';
-import { askNotifPermission, lembretesOn, notifAvailable, notifPermission, setLembretes, testNotification, type NotifPerm } from '../../lib/notifications';
 import { connectOrbita, isIOS, openOrbita } from '../../lib/orbitaBridge';
 import firebaseConfig from '../../../firebase-applet-config.json';
 
@@ -24,8 +23,6 @@ export interface ConnectionsProps {
   userEmail?: string | null;
   onLogout: () => void;
   getShortcutKey: () => string;
-  /** cartões e dívidas: para reagendar os lembretes quando a permissão mudar */
-  onRemindersChanged?: () => void;
 }
 
 const BADGE: Record<Status, { label: string; cls: string }> = {
@@ -41,8 +38,6 @@ const btnSecondary = `${btn} bg-slate-100 dark:bg-slate-800 text-slate-900 dark:
 /** Conexões do Financy com o estado de cada uma (usado no menu e na tela de conexões). */
 export function useConnections(props: ConnectionsProps): Conn[] {
   const [orbita, setOrbita] = useState<OrbitaStatus | undefined>(undefined);
-  const [perm, setPerm] = useState<NotifPerm>('unavailable');
-  const [lembretes, setLemb] = useState(lembretesOn());
   const [shortcut, setShortcut] = useState<'idle' | 'copied' | 'manual'>('idle');
   const [manualKey, setManualKey] = useState('');
 
@@ -53,10 +48,6 @@ export function useConnections(props: ConnectionsProps): Conn[] {
   }, []);
   useEffect(() => {
     if (isIOS) loadOrbita();
-    notifPermission().then(setPerm).catch(() => {});
-    const onVis = () => document.visibilityState === 'visible' && notifPermission().then(setPerm).catch(() => {});
-    document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
   }, [loadOrbita]);
 
   const orbitaRecente = !!orbita && Date.now() - orbita.visto.getTime() < 3 * 864e5;
@@ -149,58 +140,6 @@ export function useConnections(props: ConnectionsProps): Conn[] {
           </p>
         </div>
       ),
-    },
-    {
-      id: 'notificacoes',
-      name: 'Notificações',
-      icon: Bell,
-      color: 'text-rose-500',
-      status: perm === 'granted' ? 'ok' : perm === 'denied' ? 'warn' : 'off',
-      detail:
-        perm === 'unavailable'
-          ? 'Só no app do iPhone (instale o .ipa novo)'
-          : perm === 'granted'
-            ? lembretes
-              ? 'Permitidas · lembrete de faturas e dívidas'
-              : 'Permitidas · lembretes desligados'
-            : perm === 'denied'
-              ? 'Bloqueadas nos Ajustes do iPhone'
-              : 'Ainda não permitidas',
-      login:
-        perm === 'prompt'
-          ? {
-              label: 'Permitir',
-              run: async () => {
-                setPerm(await askNotifPermission());
-                props.onRemindersChanged?.();
-              },
-            }
-          : undefined,
-      test: notifAvailable && perm !== 'denied' ? testNotification : undefined,
-      extra:
-        perm === 'denied' ? (
-          <p className="text-xs text-slate-400 dark:text-slate-500">Para ligar: Ajustes do iPhone › Notificações › Financy.</p>
-        ) : perm === 'granted' ? (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={lembretes}
-            onClick={() => {
-              setLembretes(!lembretes);
-              setLemb(!lembretes);
-              props.onRemindersChanged?.();
-            }}
-            className="w-full flex items-center justify-between gap-3 text-left text-[15px] text-slate-900 dark:text-slate-100"
-          >
-            <span>
-              Lembrar vencimentos
-              <span className="block text-xs text-slate-400 dark:text-slate-500">Um dia antes da fatura de cada cartão e das dívidas, às 9h</span>
-            </span>
-            <span className={`flex-none w-10 h-6 rounded-full p-0.5 transition ${lembretes ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
-              <span className={`block w-5 h-5 rounded-full bg-white transition ${lembretes ? 'translate-x-4' : ''}`} />
-            </span>
-          </button>
-        ) : undefined,
     },
   ];
 

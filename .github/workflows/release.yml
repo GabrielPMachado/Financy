@@ -73,7 +73,7 @@ jobs:
 
           ### Como usar
           - **Web e iPhone (PWA):** https://financy-2d.web.app. No Safari, Compartilhar › Adicionar à Tela de Início.
-          - **App nativo para iPhone:** rode o workflow **Build iOS** em *Actions* para gerar o `.ipa` e instale pelo [Sideloadly](https://sideloadly.io/).
+          - **iPhone:** abra o site no Safari e use *Compartilhar > Adicionar à Tela de Início*.
           TXT
             printf '\nHistórico completo no [CHANGELOG.md](%s).\n' "${{ github.server_url }}/${{ github.repository }}/blob/main/CHANGELOG.md" >> notas.md
             LATEST=false; [ "$V" = "$MAIS_NOVA" ] && LATEST=true

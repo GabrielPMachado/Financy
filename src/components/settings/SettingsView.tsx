@@ -24,8 +24,6 @@ interface SettingsViewProps {
   onLogout: () => void;
   /** Chave de acesso do Atalho do iPhone (token de atualização da sessão atual). */
   getShortcutKey: () => string;
-  /** a permissão ou a preferência de lembretes mudou: reagendar */
-  onRemindersChanged?: () => void;
 }
 
 type Page = 'main' | 'conexoes' | 'aparencia' | 'dados';
@@ -153,7 +151,7 @@ export default function SettingsView(props: SettingsViewProps) {
         </Group>
         <AppearanceGroup Group={Group} />
         {isIOS && (
-          <Group footer="Cor, ícones e ícone do app iguais nos dois: o que você mudar num muda no outro.">
+          <Group footer="Cor e ícones iguais nos dois: o que você mudar num muda no outro.">
             <Switch on={look.sincronizar} label="Mesma aparência do Órbita" onToggle={() => updateLook({ sincronizar: !look.sincronizar })} />
           </Group>
         )}
@@ -220,7 +218,7 @@ export default function SettingsView(props: SettingsViewProps) {
             icon={Palette}
             tone="bg-violet-500/15 text-violet-600 dark:text-violet-400"
             label="Aparência"
-            hint="Tema, cor, ícones e ícone do app"
+            hint="Tema, cor e ícones"
             onClick={() => setPage('aparencia')}
           />
           <NavRow
